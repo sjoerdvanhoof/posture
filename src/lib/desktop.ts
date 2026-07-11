@@ -1,0 +1,18 @@
+import type { CalibrationProfile, DesktopAppState, DesktopCommand, HoudingDesktopAPI } from "../types";
+
+const PROFILE_KEY = "houding-calibration";
+const SETTINGS_KEY = "houding-settings";
+const listeners = new Set<(command: DesktopCommand) => void>();
+const browserFallback: HoudingDesktopAPI = {
+  async getAppState(): Promise<DesktopAppState> { const p = await this.loadCalibration(); const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"); return { calibrated: Boolean(p), paused: Boolean(s.paused), launchAtLogin: false, monitoringState: p ? "starting" : "not_calibrated" }; },
+  async setMonitoringPaused(paused) { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ paused })); },
+  async saveCalibration(profile) { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); },
+  async loadCalibration() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null") as CalibrationProfile | null; } catch { return null; } },
+  async clearCalibration() { localStorage.removeItem(PROFILE_KEY); },
+  setPostureStatus() {},
+  async showPostureNotification(payload) { if ("Notification" in window && Notification.permission === "granted") new Notification(payload.title, { body: payload.body }); },
+  async getLaunchAtLogin() { return false; }, async setLaunchAtLogin() {},
+  async openCameraPrivacySettings() {},
+  onDesktopCommand(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+};
+export const desktop = window.houding ?? browserFallback;

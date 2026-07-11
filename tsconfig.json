@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmit": true,
+    "types": ["bun", "react", "react-dom"],
+    "allowImportingTsExtensions": true,
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "electron", "scripts", "build.ts"],
+  "exclude": ["dist", "dist-electron", "release", "node_modules", "tfjs-examples", "webcam-capture", "webcam-tensorflow-app"]
+}

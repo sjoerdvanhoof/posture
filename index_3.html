@@ -1,0 +1,86 @@
+<div>Teachable Machine Pose Model</div>
+<button type="button" onclick="init()">Start</button>
+<div style="position: relative; width: 720px; height: 720px;">
+    <canvas id="canvas"></canvas>
+    <div id="label-container" style="
+        position: absolute; 
+        top: 0; 
+        left: 0; 
+        width: 100%; 
+        height: 100%; 
+        display: flex; 
+        align-items: center; 
+        justify-content: center; 
+        font-size: 48px; 
+        font-weight: bold; 
+        color: white; 
+        text-shadow: 0 0 10px black; 
+        pointer-events: none;">
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+<script type="text/javascript">
+    // The JavaScript code remains the same
+    const URL = "https://teachablemachine.withgoogle.com/models/8b3P1HNz5/";
+    let model, webcam, ctx, labelContainer, maxPredictions;
+
+    const fruits = {
+        "Banana": "🍌",
+        "Orange": "🍊",
+        "Strawberry": "🍓",
+        "Kiwi": "🥝",
+        "Brombeer": "🫐",
+    };
+
+    async function init() {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        model = await tmPose.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        const size = 720;
+        const flip = true;
+        webcam = new tmPose.Webcam(size, size, flip);
+        await webcam.setup();
+        await webcam.play();
+        window.requestAnimationFrame(loop);
+
+        const canvas = document.getElementById("canvas");
+        canvas.width = size; canvas.height = size;
+        ctx = canvas.getContext("2d");
+        labelContainer = document.getElementById("label-container");
+    }
+
+    async function loop() {
+        webcam.update();
+        await predict();
+        window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+        const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+        const prediction = await model.predict(posenetOutput);
+
+        for (let i = 0; i < maxPredictions; i++) {
+            const p = prediction[i].probability;
+            const cls = prediction[i].className;
+            if (p > 0.9) {
+                labelContainer.innerHTML = fruits[cls];
+                break;
+            }
+            else {
+                labelContainer.innerHTML = "";
+            }
+        }
+
+        showVideo();
+    }
+
+    function showVideo() {
+        if (webcam.canvas) {
+            ctx.drawImage(webcam.canvas, 0, 0);
+        }
+    }
+</script>

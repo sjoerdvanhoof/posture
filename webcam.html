@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Webcam Test</title>
+</head>
+<body>
+  <video id="webcam" autoplay></video>
+  <script>
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => {
+        const webcam = document.getElementById('webcam');
+        webcam.srcObject = stream;
+      })
+      .catch(err => {
+        console.error('Error accessing webcam:', err.message);
+        alert('Could not access webcam: ' + err.message);
+      });
+  </script>
+</body>
+</html>
