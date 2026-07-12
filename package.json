@@ -51,6 +51,8 @@
     "mac": {
       "category": "public.app-category.healthcare-fitness",
       "icon": "build/icon.icns",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "target": ["dmg", "zip"],
       "extendInfo": {
         "NSCameraUsageDescription": "Houding uses the camera to check your posture. Video stays on this Mac and is never saved.",

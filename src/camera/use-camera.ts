@@ -12,7 +12,10 @@ import { cameraErrorStatus, normalizeCameraDevices, resolvePreferredDevice } fro
 async function resolveFailureStatus(error: unknown): Promise<CameraStatus> {
   const status = cameraErrorStatus(error);
   if (status !== "in-use" && status !== "error") return status;
-  try { if ((await desktop.getCameraAccessStatus()) !== "granted") return "denied"; } catch { /* keep the original status */ }
+  try {
+    const access = await desktop.getCameraAccessStatus();
+    if (access === "denied" || access === "restricted") return "denied";
+  } catch { /* keep the original status */ }
   return status;
 }
 
