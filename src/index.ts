@@ -34,6 +34,15 @@ const server = serve({
       if (req.params.folder !== "movenet" || !allowed.has(req.params.file)) return new Response("Not found", { status: 404 });
       return new Response(Bun.file(`src/models/movenet/${req.params.file}`));
     },
+
+    "/vendor/:file": req => {
+      const files: Record<string, string> = {
+        "tf.min.js": "node_modules/@tensorflow/tfjs/dist/tf.min.js",
+        "pose-detection.min.js": "node_modules/@tensorflow-models/pose-detection/dist/pose-detection.min.js",
+      };
+      const file = files[req.params.file];
+      return file ? new Response(Bun.file(file), { headers: { "content-type": "text/javascript" } }) : new Response("Not found", { status: 404 });
+    },
   },
 
   development: process.env.NODE_ENV !== "production" && {

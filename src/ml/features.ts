@@ -4,7 +4,7 @@ function point(map: Map<string, Landmark>, name: string) { return map.get(name);
 function distance(a: Landmark, b: Landmark) { return Math.hypot(a.x - b.x, a.y - b.y); }
 export function poseVisible(keypoints: Landmark[]) {
   const map = new Map(keypoints.map(k => [k.name ?? "", k]));
-  return ["nose", "left_shoulder", "right_shoulder"].every(name => (map.get(name)?.score ?? 0) >= 0.35);
+  return ["nose", "left_shoulder", "right_shoulder"].every(name => (map.get(name)?.score ?? 0) >= 0.12);
 }
 export function extractFeatures(keypoints: Landmark[]): number[] | null {
   if (!poseVisible(keypoints)) return null;
@@ -16,7 +16,7 @@ export function extractFeatures(keypoints: Landmark[]): number[] | null {
   const normalized: number[] = [];
   for (const name of ORDER) {
     const p = point(map, name);
-    normalized.push(p && (p.score ?? 0) >= 0.25 ? (p.x - center.x) / shoulderWidth : 0, p && (p.score ?? 0) >= 0.25 ? (p.y - center.y) / shoulderWidth : 0, p?.score ?? 0);
+    normalized.push(p && (p.score ?? 0) >= 0.1 ? (p.x - center.x) / shoulderWidth : 0, p && (p.score ?? 0) >= 0.1 ? (p.y - center.y) / shoulderWidth : 0, p?.score ?? 0);
   }
   const nose = point(map, "nose")!;
   const shoulderAngle = Math.atan2(right.y - left.y, right.x - left.x) / Math.PI;
