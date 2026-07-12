@@ -8,6 +8,9 @@ dist-electron
 release
 *.tgz
 
+# historical prototype repositories kept only as local reference material
+tfjs-examples/
+
 # code coverage
 coverage
 *.lcov
