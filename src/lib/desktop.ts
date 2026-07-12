@@ -1,4 +1,4 @@
-import type { CalibrationProfile, DesktopAppState, DesktopCommand, HoudingDesktopAPI } from "../types";
+import type { CalibrationProfile, CameraPreference, DesktopAppState, DesktopCommand, HoudingDesktopAPI } from "../types";
 
 const PROFILE_KEY = "houding-calibration";
 const SETTINGS_KEY = "houding-settings";
@@ -13,6 +13,10 @@ const browserFallback: HoudingDesktopAPI = {
   async showPostureNotification(payload) { if ("Notification" in window && Notification.permission === "granted") new Notification(payload.title, { body: payload.body }); },
   async getLaunchAtLogin() { return false; }, async setLaunchAtLogin() {},
   async openCameraPrivacySettings() {},
+  async getCameraAccessStatus() { return "granted" as const; },
+  async getCameraPreference() { try { return JSON.parse(localStorage.getItem("houding-camera") || "null") as CameraPreference | null; } catch { return null; } },
+  async setCameraPreference(preference) { if (preference) localStorage.setItem("houding-camera", JSON.stringify(preference)); else localStorage.removeItem("houding-camera"); },
+  async openExternalLink(url) { window.open(url, "_blank", "noopener,noreferrer"); },
   onDesktopCommand(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
 };
 export const desktop = window.houding ?? browserFallback;

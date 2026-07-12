@@ -1,6 +1,6 @@
 {
   "name": "houding",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "A private, local-first posture companion",
@@ -13,7 +13,7 @@
     "build:electron": "bun build --target=node --format=cjs --outfile=dist-electron/main.cjs --external=electron ./electron/main.ts && bun build --target=node --format=cjs --outfile=dist-electron/preload.cjs --external=electron ./electron/preload.ts",
     "build": "bun run build:renderer && bun run build:electron",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src/ml",
+    "test": "bun test ./src/ml ./src/camera",
     "package:mac": "bun run build && electron-builder --mac",
     "package:win": "bun run build && electron-builder --win"
   },
@@ -30,7 +30,7 @@
     "bun-plugin-tailwind": "^0.1.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "electron": "^35.0.0",
+    "electron": "^42.0.0",
     "electron-builder": "^26.0.0",
     "lucide-react": "^0.468.0",
     "png-to-ico": "^3.0.2",
@@ -53,7 +53,8 @@
       "icon": "build/icon.icns",
       "target": ["dmg", "zip"],
       "extendInfo": {
-        "NSCameraUsageDescription": "Houding uses the camera to check your posture. Video stays on this Mac and is never saved."
+        "NSCameraUsageDescription": "Houding uses the camera to check your posture. Video stays on this Mac and is never saved.",
+        "NSCameraUseContinuityCameraDeviceType": true
       }
     },
     "win": {

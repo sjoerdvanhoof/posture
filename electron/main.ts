@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, protocol, session, shell, systemPreferences, Tray } from "electron";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { CalibrationProfile, DesktopCommand, MonitoringState, PostureClass, PostureNotification, PostureStatusUpdate } from "../src/types";
+import type { CalibrationProfile, CameraPreference, DesktopCommand, MonitoringState, PostureClass, PostureNotification, PostureStatusUpdate } from "../src/types";
 
 let window: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -12,6 +12,7 @@ let currentPosture: PostureClass = "unknown";
 let lastTrayRender = "";
 const trayImageCache = new Map<MonitoringState, Electron.NativeImage>();
 const profilePath = () => path.join(app.getPath("userData"), "calibration-v1.json");
+const preferencesPath = () => path.join(app.getPath("userData"), "preferences-v1.json");
 protocol.registerSchemesAsPrivileged([{ scheme: "houding", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 const stateIcons: Record<MonitoringState, string> = {
@@ -46,6 +47,21 @@ async function saveProfile(profile: CalibrationProfile) {
   await writeFile(temp, JSON.stringify(profile), { mode: 0o600 });
   await rename(temp, profilePath());
 }
+function isCameraPreference(value: unknown): value is CameraPreference {
+  if (!value || typeof value !== "object") return false;
+  const p = value as Partial<CameraPreference>;
+  return typeof p.deviceId === "string" && p.deviceId.length > 0 && p.deviceId.length <= 1024 && typeof p.label === "string" && p.label.length <= 512;
+}
+async function loadCameraPreference(): Promise<CameraPreference | null> {
+  try { const value = JSON.parse(await readFile(preferencesPath(), "utf8")); return value?.schemaVersion === 1 && isCameraPreference(value.preferredCamera) ? value.preferredCamera : null; } catch { return null; }
+}
+async function saveCameraPreference(preferredCamera: CameraPreference | null) {
+  if (preferredCamera !== null && !isCameraPreference(preferredCamera)) throw new Error("Invalid camera preference");
+  await mkdir(app.getPath("userData"), { recursive: true });
+  const temp = `${preferencesPath()}.tmp`;
+  await writeFile(temp, JSON.stringify({ schemaVersion: 1, preferredCamera }), { mode: 0o600 });
+  await rename(temp, preferencesPath());
+}
 function sendCommand(command: DesktopCommand) { showWindow(); window?.webContents.send("desktop:command", command); }
 function showWindow() { window?.show(); window?.focus(); if (process.platform === "darwin") app.dock?.show(); }
 function updateTray() {
@@ -73,6 +89,24 @@ function createWindow() {
     webPreferences: { preload: path.join(appRoot, "dist-electron/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   const devUrl = process.env.HOUDING_DEV_URL;
   if (devUrl) void window.loadURL(devUrl); else void window.loadURL("houding://app/index.html");
+  if (process.env.HOUDING_CAMERA_DIAGNOSTICS === "1") window.webContents.once("did-finish-load", async () => {
+    try {
+      const result = await window?.webContents.executeJavaScript(`(async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        const devices = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === "videoinput").map(device => ({ deviceId: device.deviceId, label: device.label }));
+        const track = stream.getVideoTracks()[0];
+        const activeTrack = track ? { label: track.label, readyState: track.readyState, settings: track.getSettings() } : null;
+        const video = document.createElement("video"); video.muted = true; video.srcObject = stream; document.body.appendChild(video); await video.play();
+        await new Promise((resolve, reject) => { if (video.readyState >= 2) return resolve(); const timeout = setTimeout(() => reject(new Error("No video frame within 5 seconds")), 5000); video.addEventListener("loadeddata", () => { clearTimeout(timeout); resolve(); }, { once: true }); });
+        const firstTime = video.currentTime; await new Promise(resolve => setTimeout(resolve, 750));
+        const frame = { width: video.videoWidth, height: video.videoHeight, firstTime, currentTime: video.currentTime, advanced: video.currentTime > firstTime };
+        video.remove();
+        stream.getTracks().forEach(item => item.stop());
+        return { devices, activeTrack, frame };
+      })()`);
+      console.log(`HOUDING_CAMERA_DIAGNOSTICS=${JSON.stringify(result)}`);
+    } catch (error) { console.error("HOUDING_CAMERA_DIAGNOSTICS_FAILED", error); }
+  });
   window.once("ready-to-show", () => window?.show());
   window.on("close", event => { if (!quitting) { event.preventDefault(); window?.hide(); if (process.platform === "darwin") app.dock?.hide(); } });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -101,6 +135,10 @@ app.whenReady().then(async () => {
     const allowed = details.url.startsWith("houding:") || details.url.startsWith("blob:") || details.url.startsWith("data:") || (process.env.HOUDING_DEV_URL && (details.url.startsWith("http://localhost") || details.url.startsWith("ws://localhost")));
     callback({ cancel: !allowed });
   });
+  // Finish the native TCC request before the renderer can call getUserMedia.
+  // Starting both requests concurrently can make Chromium report a denial
+  // before macOS has registered the app, leaving the Camera settings list empty.
+  if (process.platform === "darwin" && systemPreferences.getMediaAccessStatus("camera") === "not-determined") await systemPreferences.askForMediaAccess("camera");
   createWindow();
   tray = new Tray(trayImage("not_calibrated"));
   monitoringState = (await loadProfile()) ? "starting" : "not_calibrated"; updateTray();
@@ -119,3 +157,7 @@ ipcMain.handle("notification:show", (_e, payload: PostureNotification) => { if (
 ipcMain.handle("login:get", () => app.getLoginItemSettings().openAtLogin);
 ipcMain.handle("login:set", (_e, enabled) => { if (typeof enabled !== "boolean") throw new Error("Invalid login setting"); app.setLoginItemSettings({ openAtLogin: enabled }); });
 ipcMain.handle("privacy:camera-settings", async () => { if (process.platform === "darwin") { if (systemPreferences.getMediaAccessStatus("camera") === "not-determined") await systemPreferences.askForMediaAccess("camera"); else await shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"); } else await shell.openExternal("ms-settings:privacy-webcam"); });
+ipcMain.handle("privacy:camera-status", () => process.platform === "darwin" ? systemPreferences.getMediaAccessStatus("camera") : "granted");
+ipcMain.handle("camera-preference:get", loadCameraPreference);
+ipcMain.handle("camera-preference:set", (_e, preference) => saveCameraPreference(preference));
+ipcMain.handle("external:open", async (_e, value) => { const url = new URL(String(value)); if (url.protocol !== "https:" || url.hostname !== "support.apple.com") throw new Error("External URL is not allowed"); await shell.openExternal(url.href); });

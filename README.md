@@ -10,6 +10,8 @@ Houding is a private, local-first desktop posture companion. It learns a user's 
 - Production sessions block HTTP, HTTPS, and WebSocket requests.
 - There are no accounts, analytics, remote logs, crash uploads, ads, or cloud APIs.
 - Pausing or quitting stops all camera tracks.
+- External cameras are selected through the operating system's standard video-input list. This includes USB webcams, iPhone Continuity Camera, and Android or virtual cameras that the OS exposes as webcams.
+- Houding does not install phone software or stream phone video through a Houding service. Camera preferences contain only the OS device identifier and label.
 
 The files at the repository root named `index.html`, `index_3.html`, `webcam.html`, plus `webcam-capture/`, `webcam-tensorflow-app/`, `Pose Model/`, and `tfjs-examples/` are historical prototypes. Some of those prototypes use CDNs or a hosted Teachable Machine model and must not be treated as private/offline production code. They are excluded from application packaging.
 
@@ -53,6 +55,7 @@ Public distribution still requires Apple Developer ID signing/notarization and a
 - `electron/main.ts` — window/tray lifecycle, native notifications, permission policy, local persistence, launch-at-login, and IPC validation.
 - `electron/preload.ts` — narrow typed renderer bridge.
 - `src/App.tsx` — onboarding, calibration, status dashboard, and settings.
+- `src/camera/use-camera.ts` — camera permission, enumeration, selection, disconnect handling, and stream lifecycle.
 - `src/ml/pose-engine.ts` — bundled MoveNet inference at a low posture-appropriate cadence.
 - `src/ml/features.ts` — normalized pose feature extraction; raw images never enter the calibration profile.
 - `src/ml/classifier.ts` — local per-user classifier.

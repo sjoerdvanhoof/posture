@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { CalibrationProfile, DesktopCommand, HoudingDesktopAPI, PostureNotification, PostureStatusUpdate } from "../src/types";
+import type { CalibrationProfile, CameraPreference, DesktopCommand, HoudingDesktopAPI, PostureNotification, PostureStatusUpdate } from "../src/types";
 
 const api: HoudingDesktopAPI = {
   getAppState: () => ipcRenderer.invoke("app:get-state"),
@@ -12,6 +12,10 @@ const api: HoudingDesktopAPI = {
   getLaunchAtLogin: () => ipcRenderer.invoke("login:get"),
   setLaunchAtLogin: (enabled: boolean) => ipcRenderer.invoke("login:set", enabled),
   openCameraPrivacySettings: () => ipcRenderer.invoke("privacy:camera-settings"),
+  getCameraAccessStatus: () => ipcRenderer.invoke("privacy:camera-status"),
+  getCameraPreference: () => ipcRenderer.invoke("camera-preference:get"),
+  setCameraPreference: (preference: CameraPreference | null) => ipcRenderer.invoke("camera-preference:set", preference),
+  openExternalLink: (url: string) => ipcRenderer.invoke("external:open", url),
   onDesktopCommand: (listener: (command: DesktopCommand) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, command: DesktopCommand) => listener(command);
     ipcRenderer.on("desktop:command", handler);

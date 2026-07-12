@@ -14,6 +14,9 @@ export interface DesktopAppState { calibrated: boolean; paused: boolean; launchA
 export interface PostureStatusUpdate { state: MonitoringState; posture: PostureClass; confidence: number }
 export type DesktopCommand = "open" | "pause" | "resume" | "recalibrate";
 export interface PostureNotification { posture: Exclude<PostureClass, "good" | "unknown">; title: string; body: string }
+export interface CameraPreference { deviceId: string; label: string }
+export interface CameraDevice { deviceId: string; label: string; isDefault: boolean }
+export type CameraStatus = "idle" | "requesting-permission" | "starting" | "ready" | "disconnected" | "denied" | "not-found" | "in-use" | "error";
 
 export interface HoudingDesktopAPI {
   getAppState(): Promise<DesktopAppState>;
@@ -26,6 +29,10 @@ export interface HoudingDesktopAPI {
   getLaunchAtLogin(): Promise<boolean>;
   setLaunchAtLogin(enabled: boolean): Promise<void>;
   openCameraPrivacySettings(): Promise<void>;
+  getCameraAccessStatus(): Promise<"not-determined" | "granted" | "denied" | "restricted" | "unknown">;
+  getCameraPreference(): Promise<CameraPreference | null>;
+  setCameraPreference(preference: CameraPreference | null): Promise<void>;
+  openExternalLink(url: string): Promise<void>;
   onDesktopCommand(listener: (command: DesktopCommand) => void): () => void;
 }
 

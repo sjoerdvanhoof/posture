@@ -13,5 +13,10 @@ const elem = document.getElementById("root")!;
 const app = <App />;
 
 // https://bun.com/docs/bundler/hot-reloading#import-meta-hot-data
-const hot = import.meta.hot;
-(hot ? (hot.data.root ??= createRoot(elem)) : createRoot(elem)).render(app);
+// import.meta.hot must be accessed directly; aliasing it to a variable
+// makes Bun's HMR client throw "cannot be used indirectly" at runtime.
+if (import.meta.hot) {
+  (import.meta.hot.data.root ??= createRoot(elem)).render(app);
+} else {
+  createRoot(elem).render(app);
+}
