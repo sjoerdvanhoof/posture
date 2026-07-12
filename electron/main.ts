@@ -10,7 +10,7 @@ let paused = false;
 let monitoringState: MonitoringState = "not_calibrated";
 let currentPosture: PostureClass = "unknown";
 let lastTrayRender = "";
-const trayImageCache = new Map<MonitoringState, Electron.NativeImage>();
+const trayImageCache = new Map<string, Electron.NativeImage>();
 const profilePath = () => path.join(app.getPath("userData"), "calibration-v1.json");
 const preferencesPath = () => path.join(app.getPath("userData"), "preferences-v1.json");
 protocol.registerSchemesAsPrivileged([{ scheme: "houding", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
@@ -20,12 +20,15 @@ const stateIcons: Record<MonitoringState, string> = {
   paused: "tray-neutral.png", unknown: "tray-neutral.png", not_calibrated: "tray-neutral.png",
 };
 function trayImage(state: MonitoringState) {
-  const cached = trayImageCache.get(state);
+  const postureIcon = state === "poor" ? ({ slouch: "tray-slouch.png", lean: "tray-lean.png", too_close: "tray-too-close.png" } as const)[currentPosture as "slouch" | "lean" | "too_close"] : undefined;
+  const icon = postureIcon ?? stateIcons[state];
+  const cacheKey = `${state}:${icon}`;
+  const cached = trayImageCache.get(cacheKey);
   if (cached) return cached;
-  const image = nativeImage.createFromPath(path.join(app.getAppPath(), "assets", stateIcons[state]));
+  const image = nativeImage.createFromPath(path.join(app.getAppPath(), "assets", icon));
   image.setTemplateImage(false);
-  const resized = image.resize({ width: 18, height: 18, quality: "best" });
-  trayImageCache.set(state, resized);
+  const resized = image.resize({ width: 20, height: 20, quality: "best" });
+  trayImageCache.set(cacheKey, resized);
   return resized;
 }
 function isPosture(value: unknown): value is PostureClass { return ["good", "slouch", "lean", "too_close", "unknown"].includes(String(value)); }
