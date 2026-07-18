@@ -7,7 +7,7 @@ Houding uses two workflows with separate responsibilities:
 
 ## Public downloads
 
-Source and release downloads live together in the public `sjoerdvanhoof/houding` repository. The release workflow uses GitHub's short-lived built-in token and needs no personal access token or cross-repository configuration.
+Source and release downloads live together in the public `sjoerdvanhoof/posture` repository. The release workflow uses GitHub's short-lived built-in token and needs no personal access token or cross-repository configuration.
 
 Create a protected GitHub Actions environment named `release` if manual approval before publishing is desired. Never put a GitHub token in the desktop application or Vercel client-side code.
 
