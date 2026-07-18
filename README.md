@@ -6,6 +6,7 @@ Houding is a private, local-first desktop posture companion. It learns a user's 
 
 - Webcam frames are processed in renderer memory and are never written to disk.
 - Calibration stores only normalized numeric pose features in Electron's per-user application-data directory.
+- Development and packaged builds use separate application-data directories, preventing test calibration from appearing in a release.
 - MoveNet Lightning and TensorFlow.js are bundled with the application; no model or runtime is downloaded after installation.
 - Production renderer sessions block HTTP, HTTPS, and WebSocket requests.
 - There are no accounts, analytics, remote logs, crash uploads, ads, or cloud posture APIs. An explicitly enabled update check sends only a standard version request from the Electron main process.

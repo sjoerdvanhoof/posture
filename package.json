@@ -1,6 +1,6 @@
 {
   "name": "houding",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "A private, local-first posture companion",
@@ -13,7 +13,7 @@
     "build:electron": "bun build --target=node --format=cjs --outfile=dist-electron/main.cjs --external=electron ./electron/main.ts && bun build --target=node --format=cjs --outfile=dist-electron/preload.cjs --external=electron ./electron/preload.ts",
     "build": "bun run build:renderer && bun run build:electron",
     "typecheck": "tsc --noEmit",
-    "test": "bun test ./src/ml ./src/camera ./src/release",
+    "test": "bun test ./src/ml ./src/camera ./src/release ./src/desktop",
     "package:mac": "bun run build && electron-builder --mac",
     "package:win": "bun run build && electron-builder --win"
   },

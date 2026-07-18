@@ -4,6 +4,11 @@ import path from "node:path";
 import type { CalibrationProfile, CameraPreference, DesktopCommand, MonitoringState, PostureClass, PostureNotification, PostureStatusUpdate } from "../src/types";
 import type { UpdateCheckResult } from "../src/types";
 import { compareVersions, parseUpdateManifest } from "../src/release/updates";
+import { userDataPath } from "../src/desktop/storage-paths";
+
+// Electron otherwise derives this directory from the package name, causing local
+// development runs to seed calibration data that packaged builds later reuse.
+app.setPath("userData", userDataPath(app.getPath("appData"), app.isPackaged));
 
 let window: BrowserWindow | null = null;
 let tray: Tray | null = null;
