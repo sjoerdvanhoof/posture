@@ -1,6 +1,6 @@
 {
   "name": "houding",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "A private, local-first posture companion",
@@ -52,6 +52,7 @@
     "mac": {
       "category": "public.app-category.healthcare-fitness",
       "icon": "build/icon.icns",
+      "identity": "-",
       "artifactName": "Houding-${version}-mac-${arch}.${ext}",
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.inherit.plist",

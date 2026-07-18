@@ -1,12 +1,16 @@
 name: Unsigned desktop release
 
 on:
+  workflow_run:
+    workflows: ["Desktop checks"]
+    types: [completed]
+    branches: [master]
   push:
     tags: ["v*"]
   workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: unsigned-desktop-release
   cancel-in-progress: false
 
 permissions:
@@ -14,41 +18,73 @@ permissions:
 
 jobs:
   verify-version:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'master')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+      release_required: ${{ steps.release.outputs.required }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.3.14" }
-      - run: bun install --frozen-lockfile
       - id: version
         shell: bash
+        env:
+          RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           package_version=$(bun -e 'console.log((await Bun.file("package.json").json()).version)')
-          release_tag="$GITHUB_REF_NAME"
-          if test "$GITHUB_EVENT_NAME" = "workflow_dispatch"; then release_tag="v${package_version}"; fi
+          release_tag="v${package_version}"
+          if test "$GITHUB_REF_TYPE" = "tag"; then release_tag="$GITHUB_REF_NAME"; fi
           test "v${package_version}" = "$release_tag" || { echo "Tag $release_tag does not match package.json version $package_version" >&2; exit 1; }
-          echo "version=$package_version" >> "$GITHUB_OUTPUT"
-          echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
-      - run: bun run typecheck
-      - run: bun test
-      - run: bun run build
+          {
+            echo "version=$package_version"
+            echo "tag=$release_tag"
+            echo "commit=$RELEASE_COMMIT"
+          } >> "$GITHUB_OUTPUT"
+      - id: release
+        name: Check whether this version is already published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${{ steps.version.outputs.tag }} already exists; no release build is needed."
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.release.outputs.required == 'true' && github.event_name != 'workflow_run'
+        run: bun install --frozen-lockfile
+      - if: steps.release.outputs.required == 'true' && github.event_name != 'workflow_run'
+        run: bun run typecheck
+      - if: steps.release.outputs.required == 'true' && github.event_name != 'workflow_run'
+        run: bun test
+      - if: steps.release.outputs.required == 'true' && github.event_name != 'workflow_run'
+        run: bun run build
 
   mac-package:
     needs: verify-version
+    if: needs.verify-version.outputs.release_required == 'true'
     runs-on: macos-14
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ needs.verify-version.outputs.commit }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.3.14" }
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - name: Build unsigned Apple Silicon and Intel installers
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Build ad-hoc signed Apple Silicon and Intel installers
         run: bunx electron-builder --mac dmg zip --arm64 --x64 --publish never
+      - name: Verify macOS application signatures and disk images
+        run: bash scripts/verify-macos-artifacts.sh release
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: mac-installers
@@ -61,9 +97,12 @@ jobs:
 
   windows-package:
     needs: verify-version
+    if: needs.verify-version.outputs.release_required == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ needs.verify-version.outputs.commit }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.3.14" }
       - run: bun install --frozen-lockfile
@@ -80,12 +119,15 @@ jobs:
 
   publish:
     needs: [verify-version, mac-package, windows-package]
+    if: needs.verify-version.outputs.release_required == 'true'
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ needs.verify-version.outputs.commit }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.3.14" }
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
@@ -99,6 +141,7 @@ jobs:
         run: |
           gh release create "${{ needs.verify-version.outputs.tag }}" release/* \
             --repo "$GITHUB_REPOSITORY" \
+            --target "${{ needs.verify-version.outputs.commit }}" \
             --title "Houding ${{ needs.verify-version.outputs.version }} (unsigned beta)" \
             --generate-notes \
             --prerelease

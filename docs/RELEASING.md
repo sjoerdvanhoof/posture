@@ -2,8 +2,8 @@
 
 Houding uses two workflows with separate responsibilities:
 
-- `Desktop checks` verifies every push and pull request and never publishes files.
-- `Unsigned desktop release` runs only for a version tag, rebuilds the app, and creates an explicitly unsigned prerelease.
+- `Desktop checks` runs type checking and tests once, then performs macOS and Windows package checks. It verifies every push and pull request and never publishes files.
+- `Unsigned desktop release` runs automatically only after `Desktop checks` succeeds for a push to `master`, and publishes when the version in `package.json` does not have a corresponding GitHub Release. It also supports version tags and manual runs; those entry points repeat the quality checks because they are not gated by `Desktop checks`. macOS application bundles receive a complete ad-hoc signature so their structure can be verified, but they are not Developer ID signed or notarized.
 
 ## Public downloads
 
@@ -30,18 +30,22 @@ Until `updateManifestUrl` is a valid HTTPS URL, automatic update checks remain d
 
 1. Update `package.json` to the intended semantic version, such as `0.1.4`.
 2. Commit and push the tested change.
-3. Create and push the matching tag:
+3. Push the commit to `master`. After `Desktop checks` succeeds, the release workflow checks out that exact tested commit, detects that the matching release does not exist, builds every platform, creates the version tag, and publishes the prerelease automatically.
+
+   A matching tag can still be pushed explicitly if needed:
 
    ```sh
    git tag v0.1.4
    git push origin v0.1.4
    ```
 
-   Alternatively, run **Unsigned desktop release** manually from the Actions page. The workflow derives `v0.1.4` from `package.json` and performs the same validation.
+   Alternatively, run **Unsigned desktop release** manually from the Actions page. The workflow derives `v0.1.4` from `package.json` and performs the same validation. If that release already exists, automatic and manual branch runs finish without rebuilding it.
 
 4. Approve the protected `release` environment if approval is enabled.
 5. Download the release through a browser on clean macOS and Windows machines and test installation.
 6. Copy the generated `latest.json` to the website only after both installers pass the clean-machine test.
+
+The macOS packaging job mounts every generated DMG and rejects the release unless the complete application bundle has a valid ad-hoc signature and the expected `nl.houding.app` bundle identifier. This structural check does not replace Developer ID signing, notarization, or clean-machine Gatekeeper testing.
 
 The workflow rejects a tag that does not exactly match `package.json`.
 

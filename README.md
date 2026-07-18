@@ -52,7 +52,7 @@ Unsigned public distribution is supported for informed testers. Normal trust pro
 
 ## Releases and updates
 
-Every push is typechecked, tested, built, and package-checked on macOS and Windows. Version tags additionally produce an unsigned beta release with platform installers, SHA-256 checksums, and a validated update manifest.
+Every push is typechecked, tested, built, and package-checked on macOS and Windows. After those checks succeed for a push to `master`, an unsigned beta release is produced when the version in `package.json` has not been published yet. Version tags and manual release runs remain available.
 
 Unsigned builds trigger operating-system trust warnings. Houding therefore offers only an opt-in new-version notification and a trusted download link; it never downloads or executes an unsigned update automatically.
 

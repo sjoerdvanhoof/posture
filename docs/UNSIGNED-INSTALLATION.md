@@ -1,6 +1,6 @@
 # Installing unsigned beta builds
 
-Unsigned Houding builds are intended for informed testers. The exact operating-system wording changes over time; capture fresh screenshots from each release on clean machines before documenting the public experience.
+Unsigned Houding builds are intended for informed testers. macOS bundles are ad-hoc signed to protect their internal integrity, but that signature does not identify the developer and is not notarization. The exact operating-system wording changes over time; capture fresh screenshots from each release on clean machines before documenting the public experience.
 
 ## macOS
 
