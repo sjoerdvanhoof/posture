@@ -37,6 +37,8 @@ Until `updateManifestUrl` is a valid HTTPS URL, automatic update checks remain d
    git push origin v0.1.4
    ```
 
+   Alternatively, run **Unsigned desktop release** manually from the Actions page. The workflow derives `v0.1.4` from `package.json` and performs the same validation.
+
 4. Approve the protected `release` environment if approval is enabled.
 5. Download the release through a browser on clean macOS and Windows machines and test installation.
 6. Copy the generated `latest.json` to the website only after both installers pass the clean-machine test.

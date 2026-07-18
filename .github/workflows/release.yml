@@ -3,6 +3,7 @@ name: Unsigned desktop release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -16,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -25,8 +27,11 @@ jobs:
         shell: bash
         run: |
           package_version=$(bun -e 'console.log((await Bun.file("package.json").json()).version)')
-          test "v${package_version}" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match package.json version $package_version" >&2; exit 1; }
+          release_tag="$GITHUB_REF_NAME"
+          if test "$GITHUB_EVENT_NAME" = "workflow_dispatch"; then release_tag="v${package_version}"; fi
+          test "v${package_version}" = "$release_tag" || { echo "Tag $release_tag does not match package.json version $package_version" >&2; exit 1; }
           echo "version=$package_version" >> "$GITHUB_OUTPUT"
+          echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
@@ -87,12 +92,12 @@ jobs:
         with:
           path: release
           merge-multiple: true
-      - run: bun run scripts/create-release-metadata.ts "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" release
+      - run: bun run scripts/create-release-metadata.ts "$GITHUB_REPOSITORY" "${{ needs.verify-version.outputs.tag }}" release
       - name: Publish unsigned prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/* \
+          gh release create "${{ needs.verify-version.outputs.tag }}" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Houding ${{ needs.verify-version.outputs.version }} (unsigned beta)" \
             --generate-notes \
