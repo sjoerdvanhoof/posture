@@ -7,8 +7,8 @@ Houding is a private, local-first desktop posture companion. It learns a user's 
 - Webcam frames are processed in renderer memory and are never written to disk.
 - Calibration stores only normalized numeric pose features in Electron's per-user application-data directory.
 - MoveNet Lightning and TensorFlow.js are bundled with the application; no model or runtime is downloaded after installation.
-- Production sessions block HTTP, HTTPS, and WebSocket requests.
-- There are no accounts, analytics, remote logs, crash uploads, ads, or cloud APIs.
+- Production renderer sessions block HTTP, HTTPS, and WebSocket requests.
+- There are no accounts, analytics, remote logs, crash uploads, ads, or cloud posture APIs. An explicitly enabled update check sends only a standard version request from the Electron main process.
 - Pausing or quitting stops all camera tracks.
 - External cameras are selected through the operating system's standard video-input list. This includes USB webcams, iPhone Continuity Camera, and Android or virtual cameras that the OS exposes as webcams.
 - Houding does not install phone software or stream phone video through a Houding service. Camera preferences contain only the OS device identifier and label.
@@ -48,7 +48,17 @@ Build the Windows NSIS target on a Windows machine or Windows CI runner:
 bun run package:win
 ```
 
-Public distribution still requires Apple Developer ID signing/notarization and a Windows code-signing certificate. Auto-update networking is deliberately outside the MVP.
+Unsigned public distribution is supported for informed testers. Normal trust prompts and in-place automatic installation require Apple Developer ID signing/notarization and Windows code signing.
+
+## Releases and updates
+
+Every push is typechecked, tested, built, and package-checked on macOS and Windows. Version tags additionally produce an unsigned beta release with platform installers, SHA-256 checksums, and a validated update manifest.
+
+Unsigned builds trigger operating-system trust warnings. Houding therefore offers only an opt-in new-version notification and a trusted download link; it never downloads or executes an unsigned update automatically.
+
+- [Release operator guide](docs/RELEASING.md)
+- [Update manifest contract](docs/UPDATE-MANIFEST.md)
+- [Unsigned installation and clean-machine testing](docs/UNSIGNED-INSTALLATION.md)
 
 ## Architecture
 
@@ -72,3 +82,7 @@ Public distribution still requires Apple Developer ID signing/notarization and a
 Unknown/missing-person predictions are neutral and never create a posture warning. Notifications have a ten-minute cooldown and reset after a sustained recovery.
 
 Houding is a posture-awareness tool, not medical advice or a diagnostic device.
+
+## License
+
+Houding is available under the [MIT License](LICENSE). Please report security issues through GitHub's private vulnerability reporting rather than a public issue.

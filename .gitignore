@@ -5,11 +5,14 @@ node_modules
 out
 dist
 dist-electron
-release
+/release
 *.tgz
 
 # historical prototype repositories kept only as local reference material
 tfjs-examples/
+
+# historical webcam prototype captures may contain personal images
+/webcam-capture/images/
 
 # code coverage
 coverage

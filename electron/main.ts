@@ -2,6 +2,8 @@ import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, protocol,
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { CalibrationProfile, CameraPreference, DesktopCommand, MonitoringState, PostureClass, PostureNotification, PostureStatusUpdate } from "../src/types";
+import type { UpdateCheckResult } from "../src/types";
+import { compareVersions, parseUpdateManifest } from "../src/release/updates";
 
 let window: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -13,6 +15,9 @@ let lastTrayRender = "";
 const trayImageCache = new Map<string, Electron.NativeImage>();
 const profilePath = () => path.join(app.getPath("userData"), "calibration-v1.json");
 const preferencesPath = () => path.join(app.getPath("userData"), "preferences-v1.json");
+interface StoredPreferences { schemaVersion: 1; preferredCamera: CameraPreference | null; automaticUpdateChecks: boolean }
+interface ReleaseConfiguration { websiteUrl: string | null; updateManifestUrl: string | null }
+const trustedExternalUrls = new Set(["https://support.apple.com"]);
 protocol.registerSchemesAsPrivileged([{ scheme: "houding", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 const stateIcons: Record<MonitoringState, string> = {
@@ -55,15 +60,38 @@ function isCameraPreference(value: unknown): value is CameraPreference {
   const p = value as Partial<CameraPreference>;
   return typeof p.deviceId === "string" && p.deviceId.length > 0 && p.deviceId.length <= 1024 && typeof p.label === "string" && p.label.length <= 512;
 }
-async function loadCameraPreference(): Promise<CameraPreference | null> {
-  try { const value = JSON.parse(await readFile(preferencesPath(), "utf8")); return value?.schemaVersion === 1 && isCameraPreference(value.preferredCamera) ? value.preferredCamera : null; } catch { return null; }
+async function loadPreferences(): Promise<StoredPreferences> {
+  try {
+    const value = JSON.parse(await readFile(preferencesPath(), "utf8"));
+    return { schemaVersion: 1, preferredCamera: value?.preferredCamera === null || isCameraPreference(value?.preferredCamera) ? value.preferredCamera : null, automaticUpdateChecks: value?.automaticUpdateChecks === true };
+  } catch { return { schemaVersion: 1, preferredCamera: null, automaticUpdateChecks: false }; }
 }
+async function savePreferences(value: StoredPreferences) { await mkdir(app.getPath("userData"), { recursive: true }); const temp = `${preferencesPath()}.tmp`; await writeFile(temp, JSON.stringify(value), { mode: 0o600 }); await rename(temp, preferencesPath()); }
+async function loadCameraPreference() { return (await loadPreferences()).preferredCamera; }
 async function saveCameraPreference(preferredCamera: CameraPreference | null) {
   if (preferredCamera !== null && !isCameraPreference(preferredCamera)) throw new Error("Invalid camera preference");
-  await mkdir(app.getPath("userData"), { recursive: true });
-  const temp = `${preferencesPath()}.tmp`;
-  await writeFile(temp, JSON.stringify({ schemaVersion: 1, preferredCamera }), { mode: 0o600 });
-  await rename(temp, preferencesPath());
+  await savePreferences({ ...(await loadPreferences()), preferredCamera });
+}
+function validHttpsUrl(value: unknown) { if (typeof value !== "string" || !value) return null; try { const url = new URL(value); return url.protocol === "https:" ? url.href : null; } catch { return null; } }
+async function loadReleaseConfiguration(): Promise<ReleaseConfiguration> {
+  try { const metadata = JSON.parse(await readFile(path.join(app.getAppPath(), "package.json"), "utf8")); return { websiteUrl: validHttpsUrl(metadata?.houding?.websiteUrl), updateManifestUrl: validHttpsUrl(metadata?.houding?.updateManifestUrl) }; }
+  catch { return { websiteUrl: null, updateManifestUrl: null }; }
+}
+async function checkForUpdates(notifyWhenAvailable = false): Promise<UpdateCheckResult> {
+  const currentVersion = app.getVersion(); const configuration = await loadReleaseConfiguration();
+  if (!configuration.updateManifestUrl) return { status: "unavailable", currentVersion, message: "The update download location has not been configured yet." };
+  try {
+    const response = await fetch(configuration.updateManifestUrl, { headers: { accept: "application/json", "user-agent": `Houding/${currentVersion}` }, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`Update server returned ${response.status}`);
+    const manifest = parseUpdateManifest(await response.json());
+    const asset = manifest.platforms[`${process.platform}-${process.arch}` as keyof typeof manifest.platforms];
+    if (!asset) return { status: "unavailable", currentVersion, latestVersion: manifest.version, notesUrl: manifest.notesUrl, message: "No download is available for this computer yet." };
+    trustedExternalUrls.add(new URL(asset.url).origin); trustedExternalUrls.add(new URL(manifest.notesUrl).origin);
+    if (compareVersions(manifest.version, currentVersion) <= 0) return { status: "current", currentVersion, latestVersion: manifest.version, notesUrl: manifest.notesUrl };
+    const result: UpdateCheckResult = { status: "available", currentVersion, latestVersion: manifest.version, downloadUrl: asset.url, notesUrl: manifest.notesUrl };
+    if (notifyWhenAvailable && Notification.isSupported()) { const notification = new Notification({ title: `Houding ${manifest.version} is available`, body: "Open the download page when you are ready to update.", silent: true }); notification.on("click", () => void shell.openExternal(configuration.websiteUrl ?? manifest.notesUrl)); notification.show(); }
+    return result;
+  } catch (error) { return { status: "error", currentVersion, message: error instanceof Error ? error.message : "The update check failed." }; }
 }
 function sendCommand(command: DesktopCommand) { showWindow(); window?.webContents.send("desktop:command", command); }
 function showWindow() { window?.show(); window?.focus(); if (process.platform === "darwin") app.dock?.show(); }
@@ -150,7 +178,7 @@ app.on("activate", showWindow);
 app.on("before-quit", () => { quitting = true; });
 app.on("window-all-closed", () => { if (process.platform !== "darwin" && quitting) app.quit(); });
 
-ipcMain.handle("app:get-state", async () => ({ calibrated: Boolean(await loadProfile()), paused, launchAtLogin: app.getLoginItemSettings().openAtLogin, monitoringState }));
+ipcMain.handle("app:get-state", async () => { const preferences = await loadPreferences(); const release = await loadReleaseConfiguration(); if (release.websiteUrl) trustedExternalUrls.add(new URL(release.websiteUrl).origin); return { calibrated: Boolean(await loadProfile()), paused, launchAtLogin: app.getLoginItemSettings().openAtLogin, monitoringState, appVersion: app.getVersion(), automaticUpdateChecks: preferences.automaticUpdateChecks, updateChecksConfigured: Boolean(release.updateManifestUrl) }; });
 ipcMain.handle("monitoring:set-paused", (_e, value) => { if (typeof value !== "boolean") throw new Error("Invalid pause state"); paused = value; monitoringState = value ? "paused" : "starting"; updateTray(); });
 ipcMain.handle("calibration:load", loadProfile);
 ipcMain.handle("calibration:save", async (_e, profile) => { await saveProfile(profile); monitoringState = "starting"; updateTray(); });
@@ -163,4 +191,6 @@ ipcMain.handle("privacy:camera-settings", async () => { if (process.platform ===
 ipcMain.handle("privacy:camera-status", () => process.platform === "darwin" ? systemPreferences.getMediaAccessStatus("camera") : "granted");
 ipcMain.handle("camera-preference:get", loadCameraPreference);
 ipcMain.handle("camera-preference:set", (_e, preference) => saveCameraPreference(preference));
-ipcMain.handle("external:open", async (_e, value) => { const url = new URL(String(value)); if (url.protocol !== "https:" || url.hostname !== "support.apple.com") throw new Error("External URL is not allowed"); await shell.openExternal(url.href); });
+ipcMain.handle("updates:set-automatic", async (_e, enabled) => { if (typeof enabled !== "boolean") throw new Error("Invalid update preference"); await savePreferences({ ...(await loadPreferences()), automaticUpdateChecks: enabled }); });
+ipcMain.handle("updates:check", (_e, notifyWhenAvailable) => { if (typeof notifyWhenAvailable !== "boolean") throw new Error("Invalid update request"); return checkForUpdates(notifyWhenAvailable); });
+ipcMain.handle("external:open", async (_e, value) => { const url = new URL(String(value)); if (url.protocol !== "https:" || !trustedExternalUrls.has(url.origin)) throw new Error("External URL is not allowed"); await shell.openExternal(url.href); });

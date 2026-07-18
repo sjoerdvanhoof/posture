@@ -15,6 +15,8 @@ const api: HoudingDesktopAPI = {
   getCameraAccessStatus: () => ipcRenderer.invoke("privacy:camera-status"),
   getCameraPreference: () => ipcRenderer.invoke("camera-preference:get"),
   setCameraPreference: (preference: CameraPreference | null) => ipcRenderer.invoke("camera-preference:set", preference),
+  setAutomaticUpdateChecks: (enabled: boolean) => ipcRenderer.invoke("updates:set-automatic", enabled),
+  checkForUpdates: (notifyWhenAvailable = false) => ipcRenderer.invoke("updates:check", notifyWhenAvailable),
   openExternalLink: (url: string) => ipcRenderer.invoke("external:open", url),
   onDesktopCommand: (listener: (command: DesktopCommand) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, command: DesktopCommand) => listener(command);

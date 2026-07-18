@@ -13,7 +13,7 @@
     "build:electron": "bun build --target=node --format=cjs --outfile=dist-electron/main.cjs --external=electron ./electron/main.ts && bun build --target=node --format=cjs --outfile=dist-electron/preload.cjs --external=electron ./electron/preload.ts",
     "build": "bun run build:renderer && bun run build:electron",
     "typecheck": "tsc --noEmit",
-    "test": "bun test ./src/ml ./src/camera",
+    "test": "bun test ./src/ml ./src/camera ./src/release",
     "package:mac": "bun run build && electron-builder --mac",
     "package:win": "bun run build && electron-builder --win"
   },
@@ -52,6 +52,7 @@
     "mac": {
       "category": "public.app-category.healthcare-fitness",
       "icon": "build/icon.icns",
+      "artifactName": "Houding-${version}-mac-${arch}.${ext}",
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "target": ["dmg", "zip"],
@@ -69,6 +70,10 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
+  },
+  "houding": {
+    "websiteUrl": "",
+    "updateManifestUrl": ""
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.11",
